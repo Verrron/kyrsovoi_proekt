@@ -1,7 +1,13 @@
 *.exe
 *.o
+*.obj
+*.user
+*.pdb
+*.ilk
+*.suo
 .vs/
 .vscode/
-*.user
+x64/
+Debug/
+Release/
 ~$*
-/program/archive
