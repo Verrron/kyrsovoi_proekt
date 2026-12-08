@@ -16,16 +16,19 @@ typedef struct {
 int readEvent(char* line, Event* e);
 int addEvent(Event a[], int* n, Event e);
 int isFull(int n);
+int isSame(Event a, Event b);
+int removeDuplicates(Event a[], int n, Event b[]);
 
 int main(void)
 {
     setlocale(LC_ALL, "ru_RU.UTF-8");
 
     FILE* in;
-    Event buffer[N], e;
-    int n = 0, periods = 0;
+    Event buffer[N], archive[N], e;
+    int n = 0, k, periods = 0;
     char line[256];
     int received = 0, invalid = 0;
+    int duplicates = 0, unique = 0;
 
     in = fopen("input.txt", "r");
     if (in == NULL) {
@@ -51,7 +54,10 @@ int main(void)
             // Проверяем заполнение буфера.
             if (isFull(n)) {
                 periods++;
-                printf("Период %d: накоплено %d записей\n", periods, n);
+                k = removeDuplicates(buffer, n, archive);
+                duplicates += n - k;
+                unique += k;
+                printf("Период %d: накоплено %d, дубликатов %d, осталось %d\n", periods, n, n - k, k);
                 n = 0;
             }
         }
@@ -68,12 +74,17 @@ int main(void)
     // Проверяем остаток записей в конце файла.
     if (n > 0) {
         periods++;
-        printf("Период %d: накоплено %d записей\n", periods, n);
+        k = removeDuplicates(buffer, n, archive);
+        duplicates += n - k;
+        unique += k;
+        printf("Период %d: накоплено %d, дубликатов %d, осталось %d\n", periods, n, n - k, k);
     }
 
     fclose(in);
     printf("\nКорректных сообщений: %d\n", received);
     printf("Некорректных строк: %d\n", invalid);
+    printf("Удалено дубликатов: %d\n", duplicates);
+    printf("Записей после фильтрации: %d\n", unique);
     printf("Всего периодов: %d\n", periods);
     return 0;
 }
@@ -107,3 +118,28 @@ int isFull(int n)
     return n >= N;
 }
 
+// Сравнение записей без учёта времени.
+int isSame(Event a, Event b)
+{
+    return a.queue == b.queue && a.messages == b.messages && a.lag == b.lag;
+}
+
+// Копирование записей без дубликатов в отдельный массив.
+int removeDuplicates(Event a[], int n, Event b[])
+{
+    int k = 0;
+    for (int i = 0; i < n; i++) {
+        int found = 0;
+        for (int j = 0; j < k; j++) {
+            if (isSame(a[i], b[j])) {
+                found = 1;
+                break;
+            }
+        }
+        if (found == 0) {
+            b[k] = a[i];
+            k++;
+        }
+    }
+    return k;
+}
