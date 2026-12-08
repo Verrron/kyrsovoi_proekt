@@ -18,6 +18,7 @@ int addEvent(Event a[], int* n, Event e);
 int isFull(int n);
 int isSame(Event a, Event b);
 int removeDuplicates(Event a[], int n, Event b[]);
+int findEvent(Event a[], int n, int queue);
 
 int main(void)
 {
@@ -25,7 +26,7 @@ int main(void)
 
     FILE* in;
     Event buffer[N], archive[N], e;
-    int n = 0, k, periods = 0;
+    int n = 0, k, periods = 0, queue, index;
     char line[256];
     int received = 0, invalid = 0;
     int duplicates = 0, unique = 0;
@@ -33,6 +34,13 @@ int main(void)
     in = fopen("input.txt", "r");
     if (in == NULL) {
         printf("Не удалось открыть input.txt\n");
+        return 1;
+    }
+
+    printf("Введите номер очереди для поиска: ");
+    if (scanf("%d", &queue) != 1 || queue < 0) {
+        printf("Неверный номер очереди\n");
+        fclose(in);
         return 1;
     }
 
@@ -54,10 +62,20 @@ int main(void)
             // Проверяем заполнение буфера.
             if (isFull(n)) {
                 periods++;
+                index = findEvent(buffer, n, queue);
+                printf("Период %d\n", periods);
+                if (index != -1) {
+                    e = buffer[index];
+                    printf("Первая запись: %02d:%02d %d %d %d\n", e.hour, e.minute, e.queue, e.messages, e.lag);
+                }
+                else {
+                    printf("Очередь не найдена\n");
+                }
                 k = removeDuplicates(buffer, n, archive);
                 duplicates += n - k;
                 unique += k;
-                printf("Период %d: накоплено %d, дубликатов %d, осталось %d\n", periods, n, n - k, k);
+                printf("Накоплено %d, дубликатов %d, осталось %d\n",
+                    n, n - k, k);
                 n = 0;
             }
         }
@@ -74,10 +92,19 @@ int main(void)
     // Проверяем остаток записей в конце файла.
     if (n > 0) {
         periods++;
+        index = findEvent(buffer, n, queue);
+        printf("Период %d\n", periods);
+        if (index != -1) {
+            e = buffer[index];
+            printf("Первая запись: %02d:%02d %d %d %d\n", e.hour, e.minute, e.queue, e.messages, e.lag);
+        }
+        else {
+            printf("Очередь не найдена\n");
+        }
         k = removeDuplicates(buffer, n, archive);
         duplicates += n - k;
         unique += k;
-        printf("Период %d: накоплено %d, дубликатов %d, осталось %d\n", periods, n, n - k, k);
+        printf("Накоплено %d, дубликатов %d, осталось %d\n", n, n - k, k);
     }
 
     fclose(in);
@@ -142,4 +169,14 @@ int removeDuplicates(Event a[], int n, Event b[])
         }
     }
     return k;
+}
+
+// Поиск первой записи заданной очереди.
+int findEvent(Event a[], int n, int queue)
+{
+    for (int i = 0; i < n; i++) {
+        if (a[i].queue == queue)
+            return i;
+    }
+    return -1;
 }
