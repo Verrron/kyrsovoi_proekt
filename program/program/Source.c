@@ -14,13 +14,16 @@ typedef struct {
 } Event;
 
 int readEvent(char* line, Event* e);
+int addEvent(Event a[], int* n, Event e);
+int isFull(int n);
 
 int main(void)
 {
     setlocale(LC_ALL, "ru_RU.UTF-8");
 
     FILE* in;
-    Event e;
+    Event buffer[N], e;
+    int n = 0, periods = 0;
     char line[256];
     int received = 0, invalid = 0;
 
@@ -42,8 +45,15 @@ int main(void)
             }
         }
         if (readEvent(line, &e)) {
-            printf("%02d:%02d %d %d %d\n", e.hour, e.minute, e.queue, e.messages, e.lag);
+            addEvent(buffer, &n, e);
             received++;
+
+            // Проверяем заполнение буфера.
+            if (isFull(n)) {
+                periods++;
+                printf("Период %d: накоплено %d записей\n", periods, n);
+                n = 0;
+            }
         }
         else {
             invalid++;
@@ -55,9 +65,16 @@ int main(void)
         fclose(in);
         return 1;
     }
+    // Проверяем остаток записей в конце файла.
+    if (n > 0) {
+        periods++;
+        printf("Период %d: накоплено %d записей\n", periods, n);
+    }
+
     fclose(in);
     printf("\nКорректных сообщений: %d\n", received);
     printf("Некорректных строк: %d\n", invalid);
+    printf("Всего периодов: %d\n", periods);
     return 0;
 }
 
@@ -73,3 +90,20 @@ int readEvent(char* line, Event* e)
         return 0;
     return 1;
 }
+
+// Добавление записи в буфер.
+int addEvent(Event a[], int* n, Event e)
+{
+    if (*n >= N)
+        return 0;
+    a[*n] = e;
+    (*n)++;
+    return 1;
+}
+
+// Проверка регламента архивации.
+int isFull(int n)
+{
+    return n >= N;
+}
+
