@@ -19,6 +19,7 @@ int isFull(int n);
 int isSame(Event a, Event b);
 int removeDuplicates(Event a[], int n, Event b[]);
 int findEvent(Event a[], int n, int queue);
+void sortEvents(Event a[], int n);
 
 int main(void)
 {
@@ -66,16 +67,24 @@ int main(void)
                 printf("Период %d\n", periods);
                 if (index != -1) {
                     e = buffer[index];
-                    printf("Первая запись: %02d:%02d %d %d %d\n", e.hour, e.minute, e.queue, e.messages, e.lag);
+                    printf("Первая запись: %02d:%02d %d %d %d\n",
+                        e.hour, e.minute, e.queue, e.messages, e.lag);
                 }
                 else {
                     printf("Очередь не найдена\n");
                 }
                 k = removeDuplicates(buffer, n, archive);
+                sortEvents(archive, k);
                 duplicates += n - k;
                 unique += k;
                 printf("Накоплено %d, дубликатов %d, осталось %d\n",
                     n, n - k, k);
+                printf("Записи после сортировки:\n");
+                for (int i = 0; i < k; i++) {
+                    printf("%02d:%02d %d %d %d\n", archive[i].hour,
+                        archive[i].minute, archive[i].queue,
+                        archive[i].messages, archive[i].lag);
+                }
                 n = 0;
             }
         }
@@ -96,15 +105,24 @@ int main(void)
         printf("Период %d\n", periods);
         if (index != -1) {
             e = buffer[index];
-            printf("Первая запись: %02d:%02d %d %d %d\n", e.hour, e.minute, e.queue, e.messages, e.lag);
+            printf("Первая запись: %02d:%02d %d %d %d\n",
+                e.hour, e.minute, e.queue, e.messages, e.lag);
         }
         else {
             printf("Очередь не найдена\n");
         }
         k = removeDuplicates(buffer, n, archive);
+        sortEvents(archive, k);
         duplicates += n - k;
         unique += k;
-        printf("Накоплено %d, дубликатов %d, осталось %d\n", n, n - k, k);
+        printf("Накоплено %d, дубликатов %d, осталось %d\n",
+            n, n - k, k);
+        printf("Записи после сортировки:\n");
+        for (int i = 0; i < k; i++) {
+            printf("%02d:%02d %d %d %d\n", archive[i].hour,
+                archive[i].minute, archive[i].queue,
+                archive[i].messages, archive[i].lag);
+        }
     }
 
     fclose(in);
@@ -120,8 +138,10 @@ int main(void)
 int readEvent(char* line, Event* e)
 {
     char extra;
-    if (sscanf(line, "%d:%d %d %d %d %c", &e->hour, &e->minute, &e->queue, &e->messages, &e->lag, &extra) != 5)
+    if (sscanf(line, "%d:%d %d %d %d %c", &e->hour, &e->minute,
+        &e->queue, &e->messages, &e->lag, &extra) != 5)
         return 0;
+
     if (e->hour < 0 || e->hour > 23 || e->minute < 0 || e->minute > 59)
         return 0;
     if (e->queue < 0 || e->messages < 0 || e->lag < 0)
@@ -179,4 +199,21 @@ int findEvent(Event a[], int n, int queue)
             return i;
     }
     return -1;
+}
+
+// Сортировка пузырьком по очереди, затем по времени.
+void sortEvents(Event a[], int n)
+{
+    for (int i = 0; i < n - 1; i++) {
+        for (int j = 0; j < n - i - 1; j++) {
+            int t1 = a[j].hour * 60 + a[j].minute;
+            int t2 = a[j + 1].hour * 60 + a[j + 1].minute;
+            if (a[j].queue > a[j + 1].queue ||
+                (a[j].queue == a[j + 1].queue && t1 > t2)) {
+                Event temp = a[j];
+                a[j] = a[j + 1];
+                a[j + 1] = temp;
+            }
+        }
+    }
 }
