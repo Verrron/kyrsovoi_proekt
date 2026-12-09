@@ -28,10 +28,11 @@ int main(void)
 
     FILE* in, * out;
     Event buffer[N], archive[N], e;
-    int n = 0, k, periods = 0, queue, index;
     char line[256];
-    int received = 0, invalid = 0;
-    int duplicates = 0, unique = 0;
+    int n = 0, k, queue, index;
+    int received = 0, invalid = 0, duplicates = 0;
+    int saved = 0, periods = 0;
+    int end = 0;
 
     in = fopen("input.txt", "r");
     if (in == NULL) {
@@ -53,88 +54,60 @@ int main(void)
         return 1;
     }
 
-    while (fgets(line, sizeof(line), in) != NULL) {
-        // Пропускаем слишком длинные строки.
-        if (strchr(line, '\n') == NULL && !feof(in)) {
-            int c = fgetc(in);
-            if (c != EOF && c != '\n') {
-                while (c != '\n' && c != EOF)
-                    c = fgetc(in);
+    while (!end) {
+        if (fgets(line, sizeof(line), in) != NULL) {
+            // Пропускаем слишком длинные строки.
+            if (strchr(line, '\n') == NULL && !feof(in)) {
+                int c = fgetc(in);
+                if (c != EOF && c != '\n') {
+                    while (c != '\n' && c != EOF)
+                        c = fgetc(in);
+                    invalid++;
+                    continue;
+                }
+            }
+            if (readEvent(line, &e)) {
+                addEvent(buffer, &n, e);
+                received++;
+            }
+            else {
                 invalid++;
-                continue;
-            }
-        }
-        if (readEvent(line, &e)) {
-            addEvent(buffer, &n, e);
-            received++;
-
-            // Проверяем заполнение буфера.
-            if (isFull(n)) {
-                periods++;
-                index = findEvent(buffer, n, queue);
-                printf("Период %d\n", periods);
-                if (index != -1) {
-                    e = buffer[index];
-                    printf("Первая запись: %02d:%02d %d %d %d\n", e.hour, e.minute, e.queue, e.messages, e.lag);
-                }
-                else {
-                    printf("Очередь не найдена\n");
-                }
-                k = removeDuplicates(buffer, n, archive);
-                sortEvents(archive, k);
-                if (writeEvents(out, archive, k) == -1) {
-                    printf("Ошибка записи архива\n");
-                    fclose(in);
-                    fclose(out);
-                    return 1;
-                }
-                duplicates += n - k;
-                unique += k;
-                printf("Накоплено %d, дубликатов %d, осталось %d\n", n, n - k, k);
-                printf("Записи после сортировки:\n");
-                for (int i = 0; i < k; i++) {
-                    printf("%02d:%02d %d %d %d\n", archive[i].hour, archive[i].minute, archive[i].queue, archive[i].messages, archive[i].lag);
-                }
-                n = 0;
             }
         }
         else {
-            invalid++;
+            end = 1;
+            if (ferror(in)) {
+                printf("Ошибка чтения файла\n");
+                fclose(in);
+                fclose(out);
+                return 1;
+            }
         }
-    }
 
-    if (ferror(in)) {
-        printf("Ошибка чтения файла\n");
-        fclose(in);
-        fclose(out);
-        return 1;
-    }
-    // Проверяем остаток записей в конце файла.
-    if (n > 0) {
-        periods++;
-        index = findEvent(buffer, n, queue);
-        printf("Период %d\n", periods);
-        if (index != -1) {
-            e = buffer[index];
-            printf("Первая запись: %02d:%02d %d %d %d\n", e.hour, e.minute, e.queue, e.messages, e.lag);
-        }
-        else {
-            printf("Очередь не найдена\n");
-        }
-        k = removeDuplicates(buffer, n, archive);
-        sortEvents(archive, k);
-        if (writeEvents(out, archive, k) == -1) {
-            printf("Ошибка записи архива\n");
-            fclose(in);
-            fclose(out);
-            return 1;
-        }
-        duplicates += n - k;
-        unique += k;
-        printf("Накоплено %d, дубликатов %d, осталось %d\n", n, n - k, k);
-        printf("Записи после сортировки:\n");
-        for (int i = 0; i < k; i++) {
-            printf("%02d:%02d %d %d %d\n", archive[i].hour,archive[i].minute, archive[i].queue, archive[i].messages, archive[i].lag);
+        // Обрабатываем 50 записей или остаток в конце файла.
+        if (n > 0 && (isFull(n) || end)) {
+            periods++;
+            index = findEvent(buffer, n, queue);
+            printf("Период %d\n", periods);
+            if (index != -1) {
+                e = buffer[index];
+                printf("Первая запись: %02d:%02d %d %d %d\n", e.hour, e.minute, e.queue, e.messages, e.lag);
+            }
+            else {
+                printf("Очередь не найдена\n");
+            }
+
+            k = removeDuplicates(buffer, n, archive);
+            sortEvents(archive, k);
+            if (writeEvents(out, archive, k) == -1) {
+                printf("Ошибка записи архива\n");
+                fclose(in);
+                fclose(out);
+                return 1;
+            }
+            duplicates += n - k;
+            saved += k;
+            n = 0;
         }
     }
 
@@ -143,11 +116,13 @@ int main(void)
         printf("Ошибка сохранения архива\n");
         return 1;
     }
-    printf("\nКорректных сообщений: %d\n", received);
+
+    printf("\nВсего сообщений: %d\n", received + invalid);
+    printf("Записей до фильтрации: %d\n", received);
     printf("Некорректных строк: %d\n", invalid);
     printf("Удалено дубликатов: %d\n", duplicates);
-    printf("Записано в архив: %d\n", unique);
-    printf("Всего периодов: %d\n", periods);
+    printf("Записано в архив: %d\n", saved);
+    printf("Архивных периодов: %d\n", periods);
     return 0;
 }
 
